@@ -53,13 +53,14 @@ export function parseProject(text) {
   function timestamp(value) {
     // Date.parse accepts locale-specific inputs and can silently roll February
     // 30 into March. Check the calendar date separately from the UTC offset.
-    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value))
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3}0*)?(Z|[+-]\d\d:\d\d)$/.test(value))
       return NaN;
     const date = value.slice(0, 10);
     const day = Date.parse(date);
     if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date)
       return NaN;
-    return Date.parse(value);
+    // Never silently truncate non-zero sub-millisecond precision.
+    return Date.parse(value.replace(/(\.\d{3})0+/, '$1'));
   }
 }
 

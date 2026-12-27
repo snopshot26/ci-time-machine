@@ -214,20 +214,28 @@ $('edit').onclick = () => {
   $('editor').showModal();
 };
 
+// Discard pending reads when a user pastes data, picks a different file or reopens.
+let readVersion = 0;
+$('raw').oninput = () => { readVersion++; };
 $('import').onclick = () => {
+  readVersion++;
   $('importForm').reset();
   $('importForm').querySelector('[role=alert]').textContent = '';
   $('loader').showModal();
 };
 $('file').onchange = async e => {
+  const version = ++readVersion;
   const file = e.target.files[0];
   if (!file) return;
   $('raw').value = '';
   const error = $('importForm').querySelector('[role=alert]');
   error.textContent = '';
   if (file.size > 5000000) { error.textContent = 'Choose a file under 5 MB.'; return; }
-  try { $('raw').value = await file.text(); }
-  catch { error.textContent = 'Could not read this file. Try pasting the JSON.'; }
+  try {
+    const content = await file.text();
+    if (version === readVersion) $('raw').value = content;
+  }
+  catch { if (version === readVersion) error.textContent = 'Could not read this file. Try pasting the JSON.'; }
 };
 $('importForm').onsubmit = e => {
   e.preventDefault();

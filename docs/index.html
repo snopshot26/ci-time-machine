@@ -399,13 +399,14 @@ function parseProject(text) {
   function timestamp(value) {
     // Date.parse accepts locale-specific inputs and can silently roll February
     // 30 into March. Check the calendar date separately from the UTC offset.
-    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value))
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3}0*)?(Z|[+-]\d\d:\d\d)$/.test(value))
       return NaN;
     const date = value.slice(0, 10);
     const day = Date.parse(date);
     if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date)
       return NaN;
-    return Date.parse(value);
+    // Never silently truncate non-zero sub-millisecond precision.
+    return Date.parse(value.replace(/(\.\d{3})0+/, '$1'));
   }
 }
 
@@ -641,20 +642,28 @@ $('edit').onclick = () => {
   $('editor').showModal();
 };
 
+// Discard pending reads when a user pastes data, picks a different file or reopens.
+let readVersion = 0;
+$('raw').oninput = () => { readVersion++; };
 $('import').onclick = () => {
+  readVersion++;
   $('importForm').reset();
   $('importForm').querySelector('[role=alert]').textContent = '';
   $('loader').showModal();
 };
 $('file').onchange = async e => {
+  const version = ++readVersion;
   const file = e.target.files[0];
   if (!file) return;
   $('raw').value = '';
   const error = $('importForm').querySelector('[role=alert]');
   error.textContent = '';
   if (file.size > 5000000) { error.textContent = 'Choose a file under 5 MB.'; return; }
-  try { $('raw').value = await file.text(); }
-  catch { error.textContent = 'Could not read this file. Try pasting the JSON.'; }
+  try {
+    const content = await file.text();
+    if (version === readVersion) $('raw').value = content;
+  }
+  catch { if (version === readVersion) error.textContent = 'Could not read this file. Try pasting the JSON.'; }
 };
 $('importForm').onsubmit = e => {
   e.preventDefault();

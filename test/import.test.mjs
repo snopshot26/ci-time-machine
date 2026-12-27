@@ -84,3 +84,9 @@ test('selector labels skip existing suffixes and stay stable as projects are add
   projects.push(parse({...project, name:'Release (3)'}));
   assert.deepEqual(projectLabels(projects), [...labels, 'Release (3) (2)']);
 });
+
+test('rejects sub-millisecond data instead of silently rounding it down', () => {
+  const run = completedAt => parse({jobs:[{...gh, completedAt}]});
+  assert.throws(() => run('2026-06-01T11:00:02.0001Z'), /timestamp/);
+  assert.deepEqual(run('2026-06-01T11:00:02.001000Z').durations, [3]);
+});
