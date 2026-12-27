@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1017">
+  <meta name="description" content="Explore a CI timeline and calculate the cheapest set of job upgrades that hits a deadline. Offline GitHub Actions simulator by SnopShot.">
+  <title>CI Time Machine · SnopShot</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap row">
+  <h1><i></i>CI Time Machine</h1>
+  <a class="author" href="https://github.com/snopshot26/ci-time-machine">by SnopShot ↗</a>
+  <span class="space"></span>
+  <button id="export">Export JSON</button>
+  <button id="import" class="primary">Import run</button>
+</div></header>
+<main class="wrap">
+  <noscript>Please enable JavaScript to run the simulator.</noscript>
+  <div class="row toolbar">
+    <select id="example" aria-label="Choose pipeline"></select>
+    <button id="edit">Edit jobs</button>
+    <span class="space"></span>
+    <button id="reset">↺ Reset times</button>
+  </div>
+  <p id="warning" hidden></p>
+  <section class="panel">
+    <div class="metrics">
+      <div><small>Baseline</small><strong id="baseline"></strong></div>
+      <div><small>Simulated</small><strong id="now"></strong></div>
+      <div><small>Time saved</small><strong id="saved"></strong></div>
+      <div><small>Runner time</small><strong id="runner"></strong></div>
+    </div>
+    <div class="row subhead">
+      <h2>Timeline</h2><span class="space"></span>
+      <span class="key critical">Critical path</span><span class="key">Parallel</span><span class="key ghost">Original</span>
+    </div>
+    <div id="chart">
+      <div class="line"><span></span><div id="axis"></div><small>Duration</small></div>
+      <div id="tracks"></div>
+    </div>
+    <p id="hint">Drag the end of a bar or focus it and use the arrow keys. Click a time to enter seconds.</p>
+  </section>
+  <section class="panel planner">
+    <div class="goal">
+      <label for="target">Target time</label>
+      <div class="row"><input id="target" inputmode="numeric" maxlength="10" required><span>min:sec</span></div>
+      <input id="scrub" aria-label="Adjust target time in seconds" type="range" min="1">
+      <span id="gap"></span>
+    </div>
+    <div class="plan">
+      <div class="row"><h2 id="verdict" aria-live="polite"></h2><span class="space"></span><button id="apply" class="primary"></button></div>
+      <div id="changes"></div>
+      <p id="explain"></p>
+    </div>
+  </section>
+  <footer><span id="observed"></span> Assumes unlimited runners and no queue time. <a href="https://github.com/snopshot26/ci-time-machine#how-the-planner-works">How it works ↗</a></footer>
+</main>
+<dialog id="loader" aria-labelledby="importTitle">
+  <form id="importForm">
+    <h2 id="importTitle">Import a workflow</h2>
+    <p>Choose a saved scenario or export 1–16 successful jobs with the GitHub CLI inside your repository.</p>
+    <pre>gh run view RUN_ID --json jobs &gt; run.json</pre>
+    <input type="file" id="file" aria-label="Choose JSON file" accept=".json,application/json">
+    <textarea id="raw" aria-label="Paste JSON" placeholder="Or paste JSON here" rows="6" required></textarea>
+    <p>Files stay in this tab. GitHub job timestamps omit dependencies. Set them in Edit jobs after importing.</p>
+    <p role="alert"></p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Load pipeline</button></div>
+  </form>
+</dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="editForm">
+    <h2 id="editorTitle">Edit jobs</h2>
+    <p>For each job, set its original time, a realistic faster time and the effort to get there. Equal times lock a job. Effort points are relative estimates.</p>
+    <div id="fields"></div>
+    <p id="mapNote">Check all prerequisites. Leave them empty for independent jobs.</p>
+    <p role="alert"></p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Save jobs</button></div>
+  </form>
+</dialog>
+<dialog id="duration" aria-labelledby="jobTitle">
+  <form id="durationForm">
+    <h2 id="jobTitle"></h2>
+    <label>Simulated seconds <input type="number" id="seconds" min="1" required></label>
+    <p>Free exploration lets you go below the planner’s minimum.</p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Set time</button></div>
+  </form>
+</dialog>
+<script type="module">/*CODE*/</script>
+</body>
+</html>

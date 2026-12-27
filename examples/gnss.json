@@ -1,0 +1,18 @@
+{
+  "jobs": [
+    {
+      "name": "backend",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T19:27:44Z",
+      "completedAt": "2026-12-27T19:28:08Z"
+    },
+    {
+      "name": "frontend",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T19:27:44Z",
+      "completedAt": "2026-12-27T19:29:22Z"
+    }
+  ]
+}

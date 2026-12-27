@@ -1,0 +1,9 @@
+{
+  "name": "Web release",
+  "target": 420,
+  "jobs": [
+    { "name": "Build", "seconds": 360, "floor": 180, "cost": 3, "needs": [] },
+    { "name": "Browser tests", "seconds": 240, "floor": 120, "cost": 2, "needs": ["Build"] },
+    { "name": "Unit tests", "seconds": 480, "floor": 240, "cost": 1, "needs": [] }
+  ]
+}

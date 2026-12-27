@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1017">
+  <meta name="description" content="Explore a CI timeline and calculate the cheapest set of job upgrades that hits a deadline. Offline GitHub Actions simulator by SnopShot.">
+  <title>CI Time Machine · SnopShot</title>
+  <style>:root {
+  color-scheme:dark;
+  --ink:#f3f6ff; --muted:#a6b1c5; --green:#c0fb76; --purple:#a99bff; --orange:#ffb567;
+  --border:#2a3547; --bg:#0c1017; --surface:#131a25;
+  --mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  font:15px/1.45 system-ui,sans-serif; color:var(--ink);
+}
+* { box-sizing:border-box }
+body { margin:0; background:radial-gradient(ellipse at top,#192533,transparent 70%),var(--bg); min-height:100vh }
+a { color:inherit; text-underline-offset:4px }
+header { background:#0c1017dc; border-bottom:1px solid var(--border) }
+.wrap { width:min(1080px,94%); margin:auto }
+.row { display:flex; gap:10px; align-items:center }
+header .row { min-height:74px }
+.space { flex:auto }
+h1,h2,p { margin:0 }
+h1 { display:flex; align-items:center; font-size:22px; letter-spacing:-.9px }
+h1 i { width:0; border:10px solid transparent; border-right:13px solid var(--green); margin:0 25px 0 -10px; filter:drop-shadow(14px 0 var(--green)) }
+h2,.goal label { font-size:17px; font-weight:650; letter-spacing:-.4px }
+.author,footer,p,.key,.goal span,.checks { color:var(--muted); font-size:13px }
+.author { margin-left:6px; text-decoration:none }
+a:hover { color:var(--green) }
+button,select,input,textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid #344155; border-radius:8px; padding:9px 13px; min-width:0 }
+button,select { font-size:13px; font-weight:600; cursor:pointer; background:#1d2635 }
+button:disabled { opacity:.65; cursor:default }
+button:hover:enabled,select:hover { border-color:var(--purple) }
+.primary { background:var(--green); color:#11190b; border-color:transparent }
+.primary:hover:enabled { background:#d7ffa7 }
+:focus-visible { outline:2px solid var(--orange); outline-offset:3px }
+.toolbar { margin:26px 0 16px }
+select { font-size:16px; padding:7px 26px 7px 10px; max-width:55%; background:var(--surface) }
+#warning { margin:14px 0; color:var(--orange) }
+.panel,dialog { border-radius:18px; background:var(--surface); border:1px solid var(--border); padding:24px 28px; box-shadow:0 12px 45px #01040d1f }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding-bottom:22px; border-bottom:1px solid var(--border) }
+.metrics div:not(:first-child) { padding-left:12%; border-left:1px solid var(--border) }
+small { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:1.2px; text-transform:uppercase }
+strong { display:block; font:600 clamp(26px,4.2vw,44px)/1.1 var(--mono); letter-spacing:-.06em; margin-top:7px }
+#now,.good#gap { color:var(--green) }
+#saved { color:var(--purple) }
+.subhead { padding:20px 0 12px; gap:16px }
+.key:before { content:''; display:inline-block; width:9px; height:9px; border-radius:3px; background:var(--purple); margin-right:6px }
+.key.critical:before { background:var(--green) }
+.key.ghost:before { background:transparent; border:1px dashed var(--muted) }
+.line { display:grid; grid-template-columns:18% 1fr 90px; align-items:center }
+.line>small { justify-self:end; font-size:10px }
+#axis { position:relative; height:20px; font:12px var(--mono); color:var(--muted) }
+#axis span { position:absolute; transform:translateX(-50%) }
+.track { min-height:57px }
+.name,.name small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; padding-right:12px }
+.name { font-size:14px; font-weight:600 }
+.name small { display:block; letter-spacing:0; text-transform:none; font-weight:400; font-size:12px }
+.lane { position:relative; height:100%; background:linear-gradient(90deg,#354153 1px,transparent 1px) 0 0 / var(--step) 100%; box-shadow:1px 0 #354153 }
+.original,.bar { position:absolute; top:50%; transform:translateY(-50%); border-radius:7px; height:32px }
+.original { background:#ffffff08; border:1px dashed #617089 }
+.bar { background:var(--purple); cursor:ew-resize; touch-action:none; min-width:3px }
+.bar.critical { background:var(--green) }
+.handle { position:absolute; right:-6px; top:-4px; width:32px; height:40px; padding:0; background:transparent; cursor:ew-resize; border:0 }
+.handle:after { content:''; display:block; height:13px; width:3px; border-inline:2px solid #14220e99; margin:auto }
+.bar:hover { filter:brightness(1.08) }
+.deadline { position:absolute; top:0; bottom:0; left:var(--goal); border-left:2px dashed #be742d; pointer-events:none }
+.time { justify-self:end; font:600 15px var(--mono); background:transparent; padding:6px 8px; border-color:transparent }
+#hint { margin-top:15px }
+.planner { display:grid; grid-template-columns:23% 1fr; gap:28px; margin-top:16px }
+.goal { border-right:1px solid var(--border); padding-right:24px }
+.goal .row { margin:10px 0 6px }
+#target { width:120px; font:600 24px var(--mono); color:var(--orange); padding:6px 10px }
+#scrub { width:100%; padding:0; margin:7px 0; accent-color:var(--orange); cursor:pointer }
+#gap { display:block; color:var(--orange) }
+.plan { min-width:0 }
+#changes,.checks { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 }
+.chip { background:#202b38; font-size:13px; font-weight:600; padding:7px 10px; border-radius:6px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.chip b { margin-left:10px; font-size:11px; color:var(--green) }
+footer { padding:20px 0 34px; text-align:center }
+dialog { color:var(--ink); width:min(92%,540px); max-height:90dvh; overflow-wrap:anywhere }
+dialog::backdrop { background:#050911c9; backdrop-filter:blur(5px) }
+dialog h2 { font-size:21px; margin-bottom:16px }
+dialog p,dialog .row,textarea { margin-top:15px }
+pre { white-space:pre-wrap; color:var(--green) }
+textarea,dialog input:not([type=checkbox]),fieldset { display:block; width:100%; min-width:0 }
+dialog input { margin:5px 0 }
+[role=alert] { color:var(--orange) }
+fieldset { border-radius:10px; border:1px solid var(--border); margin:16px 0 0 }
+.nums { display:grid; gap:9px; grid-template-columns:repeat(3,1fr); font-size:13px }
+.checks { gap:8px 15px; margin:8px 0 }
+.checks input { vertical-align:middle; margin-right:6px; accent-color:var(--green) }
+@media(max-width:800px) {
+  .panel { padding:18px }
+  .goal { padding-right:14px }
+  .planner { grid-template-columns:27% 1fr; gap:15px }
+  .author { display:none }
+  .plan h2 { font-size:15px }
+  .plan button { flex-shrink:0 }
+}
+@media(max-width:640px) {
+  h1 { font-size:17px; letter-spacing:-.6px }
+  h1 i { transform:scale(.75); margin-right:16px }
+  header .row { min-height:60px }
+  button, select { padding:8px; font-size:12px }
+  .row { gap:6px }
+  .toolbar { margin:16px 0 12px }
+  .panel { padding:15px 13px }
+  .metrics { grid-template-columns:repeat(2,1fr); gap:10px; padding-bottom:14px }
+  .metrics div:nth-child(3) { border-left:0; padding:0 }
+  small { font-size:10px }
+  strong { margin-top:3px }
+  .subhead { padding-top:14px }
+  .subhead h2,.goal label { font-size:15px }
+  .key { font-size:10px }
+  .key:before { margin-right:3px }
+  .line { grid-template-columns:minmax(68px,26%) 1fr 59px }
+  .line>small { visibility:hidden }
+  #axis { font-size:10px; height:15px }
+  .name,.name small { font-size:12px; white-space:normal; overflow-wrap:anywhere }
+  .name small { font-size:10px }
+  .track { min-height:50px }
+  .time { font-size:12px; padding:5px 0 }
+  .bar,.original { height:26px }
+  .handle { top:-7px }
+  .planner { grid-template-columns:1fr }
+  .goal { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; border:0; padding:0 }
+  .goal .row { margin:0 }
+  .goal .row span { display:none }
+  #target { font-size:17px; width:100% }
+  #scrub { grid-row:2; grid-column:1/-1 }
+  #hint,#explain,footer { font-size:12px }
+  .plan .row { flex-wrap:wrap }
+  #changes { margin:10px 0 }
+  .chip { font-size:12px }
+  dialog { padding:16px }
+  .nums { font-size:11px }
+  .nums input { padding:6px }
+}
+@media(max-width:370px) {
+  h1 i,.key.ghost { display:none }
+  button { font-size:11px; padding:7px 5px }
+  #axis span:nth-child(even):not(:last-child) { display:none }
+}
+@media(max-width:640px) {
+  .toolbar button { white-space:nowrap }
+  .toolbar select { flex:1; max-width:none; padding-right:2px }
+  .toolbar .space { display:none }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap row">
+  <h1><i></i>CI Time Machine</h1>
+  <a class="author" href="https://github.com/snopshot26/ci-time-machine">by SnopShot ↗</a>
+  <span class="space"></span>
+  <button id="export">Export JSON</button>
+  <button id="import" class="primary">Import run</button>
+</div></header>
+<main class="wrap">
+  <noscript>Please enable JavaScript to run the simulator.</noscript>
+  <div class="row toolbar">
+    <select id="example" aria-label="Choose pipeline"></select>
+    <button id="edit">Edit jobs</button>
+    <span class="space"></span>
+    <button id="reset">↺ Reset times</button>
+  </div>
+  <p id="warning" hidden></p>
+  <section class="panel">
+    <div class="metrics">
+      <div><small>Baseline</small><strong id="baseline"></strong></div>
+      <div><small>Simulated</small><strong id="now"></strong></div>
+      <div><small>Time saved</small><strong id="saved"></strong></div>
+      <div><small>Runner time</small><strong id="runner"></strong></div>
+    </div>
+    <div class="row subhead">
+      <h2>Timeline</h2><span class="space"></span>
+      <span class="key critical">Critical path</span><span class="key">Parallel</span><span class="key ghost">Original</span>
+    </div>
+    <div id="chart">
+      <div class="line"><span></span><div id="axis"></div><small>Duration</small></div>
+      <div id="tracks"></div>
+    </div>
+    <p id="hint">Drag the end of a bar or focus it and use the arrow keys. Click a time to enter seconds.</p>
+  </section>
+  <section class="panel planner">
+    <div class="goal">
+      <label for="target">Target time</label>
+      <div class="row"><input id="target" inputmode="numeric" maxlength="10" required><span>min:sec</span></div>
+      <input id="scrub" aria-label="Adjust target time in seconds" type="range" min="1">
+      <span id="gap"></span>
+    </div>
+    <div class="plan">
+      <div class="row"><h2 id="verdict" aria-live="polite"></h2><span class="space"></span><button id="apply" class="primary"></button></div>
+      <div id="changes"></div>
+      <p id="explain"></p>
+    </div>
+  </section>
+  <footer><span id="observed"></span> Assumes unlimited runners and no queue time. <a href="https://github.com/snopshot26/ci-time-machine#how-the-planner-works">How it works ↗</a></footer>
+</main>
+<dialog id="loader" aria-labelledby="importTitle">
+  <form id="importForm">
+    <h2 id="importTitle">Import a workflow</h2>
+    <p>Choose a saved scenario or export 1–16 successful jobs with the GitHub CLI inside your repository.</p>
+    <pre>gh run view RUN_ID --json jobs &gt; run.json</pre>
+    <input type="file" id="file" aria-label="Choose JSON file" accept=".json,application/json">
+    <textarea id="raw" aria-label="Paste JSON" placeholder="Or paste JSON here" rows="6" required></textarea>
+    <p>Files stay in this tab. GitHub job timestamps omit dependencies. Set them in Edit jobs after importing.</p>
+    <p role="alert"></p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Load pipeline</button></div>
+  </form>
+</dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="editForm">
+    <h2 id="editorTitle">Edit jobs</h2>
+    <p>For each job, set its original time, a realistic faster time and the effort to get there. Equal times lock a job. Effort points are relative estimates.</p>
+    <div id="fields"></div>
+    <p id="mapNote">Check all prerequisites. Leave them empty for independent jobs.</p>
+    <p role="alert"></p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Save jobs</button></div>
+  </form>
+</dialog>
+<dialog id="duration" aria-labelledby="jobTitle">
+  <form id="durationForm">
+    <h2 id="jobTitle"></h2>
+    <label>Simulated seconds <input type="number" id="seconds" min="1" required></label>
+    <p>Free exploration lets you go below the planner’s minimum.</p>
+    <div class="row"><button type="button" class="cancel">Cancel</button><span class="space"></span><button class="primary">Set time</button></div>
+  </form>
+</dialog>
+<script type="module">
+const examples = [{"name":"Web release","target":420,"jobs":[{"name":"Build","seconds":360,"floor":180,"cost":3,"needs":[]},{"name":"Browser tests","seconds":240,"floor":120,"cost":2,"needs":["Build"]},{"name":"Unit tests","seconds":480,"floor":240,"cost":1,"needs":[]}]},{"jobs":[{"name":"backend","status":"completed","conclusion":"success","startedAt":"2026-12-27T19:27:44Z","completedAt":"2026-12-27T19:28:08Z"},{"name":"frontend","status":"completed","conclusion":"success","startedAt":"2026-12-27T19:27:44Z","completedAt":"2026-12-27T19:29:22Z"}]}];
+// Compile names once so inner-loop scheduling uses only integer indices.
+function graph(jobs) {
+  if (!Array.isArray(jobs) || jobs.length < 1 || jobs.length > 16)
+    throw Error('Choose between 1 and 16 jobs.');
+  const index = new Map();
+  for (const [i, job] of jobs.entries()) {
+    if (typeof job?.name !== 'string' || !job.name.trim() || job.name.length > 120 ||
+        /[\u0000-\u001f]/.test(job.name)) throw Error('Use job names of 1–120 printable characters.');
+    const {name, seconds, floor, cost, needs} = job;
+    if (index.has(name)) throw Error('Duplicate job name “' + name + '”. Use unique names.');
+    index.set(name, i);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 604800)
+      throw Error(name + ' needs a duration of 1–604800 seconds.');
+    if (!Number.isInteger(floor) || floor < 1 || floor > seconds)
+      throw Error(name + ' needs a minimum between 1 and its original duration.');
+    if (!Number.isInteger(cost) || cost < 1 || cost > 999)
+      throw Error(name + ' needs an effort of 1–999 points.');
+    if (!Array.isArray(needs) || new Set(needs).size !== needs.length)
+      throw Error(name + ' needs a list of unique dependencies.');
+  }
+  const parents = jobs.map(j => j.needs.map(name => {
+    if (!index.has(name)) throw Error('Unknown dependency for ' + j.name + '.');
+    return index.get(name);
+  }));
+  const order = [], visited = new Set(), active = new Set();
+  function visit(i) {
+    if (active.has(i)) throw Error('Dependency cycle at ' + jobs[i].name + '.');
+    if (visited.has(i)) return;
+    active.add(i);
+    parents[i].forEach(visit);
+    active.delete(i);
+    visited.add(i);
+    order.push(i);
+  }
+  jobs.forEach((_, i) => visit(i));
+  return {order, parents};
+}
+
+function validate(jobs) {
+  graph(jobs);
+}
+
+// Earliest finish time on unlimited runners, with zero dispatch delay.
+function finish(durations, {order, parents}, ends) {
+  let elapsed = 0;
+  for (const i of order) {
+    let start = 0;
+    for (const p of parents[i]) start = Math.max(start, ends[p]);
+    ends[i] = start + durations[i];
+    elapsed = Math.max(elapsed, ends[i]);
+  }
+  return elapsed;
+}
+
+function schedule(jobs, durations = jobs.map(j => j.seconds)) {
+  const dag = graph(jobs);
+  if (durations.length !== jobs.length || jobs.some((j,i) =>
+    !Number.isInteger(durations[i]) || durations[i] < 1 || durations[i] > j.seconds))
+    throw Error('Each simulated time must be between 1 and the original duration.');
+  const ends = [];
+  const elapsed = finish(durations, dag, ends);
+  const starts = ends.map((t,i) => t - durations[i]);
+  const critical = ends.map(t => t === elapsed);
+  // Walk tight edges backwards. This includes every tied critical path.
+  for (const i of dag.order.reverse()) {
+    if (critical[i]) for (const p of dag.parents[i])
+      if (ends[p] === starts[i]) critical[p] = true;
+  }
+  return {elapsed, starts, ends, critical, runner: durations.reduce((a,b) => a+b, 0)};
+}
+
+function solve(jobs, target) {
+  const dag = graph(jobs);
+  if (!Number.isSafeInteger(target) || target < 1) throw Error('Use a positive target in seconds.');
+  const trial = jobs.map(j => j.floor);
+  const ends = [];
+  const fastest = finish(trial, dag, ends);
+  const required = [];
+  if (fastest > target)
+    return {feasible:false, fastest, cost:null, required, durations:trial};
+  // A change is mandatory iff even all other upgrades together fall short.
+  for (const [i, j] of jobs.entries()) {
+    trial[i] = j.seconds;
+    if (finish(trial, dag, ends) > target) required.push(i);
+    trial[i] = j.floor;
+  }
+  let cost = Infinity, elapsed = Infinity, durations;
+  // Exact binary search tree, at most 2^16 leaves. Explore free choices first.
+  function search(i, points) {
+    if (points > cost) return;
+    if (i === jobs.length) {
+      const t = finish(trial, dag, ends);
+      if (t <= target && (points < cost || t < elapsed)) {
+        cost = points;
+        elapsed = t;
+        durations = trial.slice();
+      }
+      return;
+    }
+    const j = jobs[i];
+    if (!required.includes(i)) {
+      trial[i] = j.seconds;
+      search(i+1, points);
+    }
+    if (j.floor < j.seconds) {
+      trial[i] = j.floor;
+      search(i+1, points+j.cost);
+    }
+  }
+  search(0, 0);
+  return {feasible:true, fastest, cost, required, durations};
+}
+
+
+
+function parseProject(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw Error('Paste a saved project or JSON from gh run view ID --json jobs.');
+  }
+  if (!Array.isArray(data?.jobs) || !data.jobs.length || data.jobs.length > 16)
+    throw Error('Import a JSON object containing 1–16 jobs.');
+  if (data.jobs.some(j => !j || typeof j !== 'object' || Array.isArray(j)))
+    throw Error('Each job must be a JSON object.');
+
+  // A gh export contains timestamps but no needs graph. Never infer dependencies
+  // from start order, since a busy runner could have caused the same delay.
+  if (data.jobs.some(j => 'startedAt' in j || 'completedAt' in j || 'conclusion' in j)) {
+    let first = Infinity, last = -Infinity;
+    const jobs = data.jobs.map((j, i) => {
+      const label = typeof j.name === 'string' ? j.name : 'Job ' + (i + 1);
+      if (j.conclusion !== 'success' || ('status' in j && j.status !== 'completed'))
+        throw Error(label + ' did not finish successfully. Import a run without failed, skipped or unfinished jobs.');
+      const start = timestamp(j.startedAt), end = timestamp(j.completedAt);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)
+        throw Error(label + ' needs valid startedAt and completedAt timestamps in chronological order.');
+      first = Math.min(first, start);
+      last = Math.max(last, end);
+      const seconds = Math.max(1, Math.ceil((end - start) / 1000));
+      return {name:j.name, seconds, floor:Math.ceil(seconds / 2), cost:1, needs:[]};
+    });
+    const target = Math.max(1, Math.floor(schedule(jobs).elapsed * 0.8));
+    const observed = Math.max(1, Math.ceil((last - first) / 1000));
+    return {name:'GitHub Actions run', target, observed, jobs,
+      durations:jobs.map(j => j.seconds), unmapped:true};
+  }
+
+  const {name, target, observed = null, unmapped = false} = data;
+  if (typeof name !== 'string' || !name.trim() || name.length > 120 || /[\u0000-\u001f]/.test(name))
+    throw Error('Use a project name of 1–120 printable characters.');
+  if (!Number.isSafeInteger(target) || target < 1)
+    throw Error('Use a positive whole number of seconds for the target.');
+  if (observed !== null && (!Number.isSafeInteger(observed) || observed < 1))
+    throw Error('Observed time must be a positive whole number of seconds or null.');
+  if (typeof unmapped !== 'boolean') throw Error('Set unmapped to true or false.');
+
+  const jobs = data.jobs.map(({name, seconds, floor, cost, needs}) => ({name, seconds, floor, cost, needs}));
+  validate(jobs);
+  const {durations = jobs.map(j => j.seconds)} = data;
+  if (!Array.isArray(durations)) throw Error('Use an array of simulated durations.');
+  schedule(jobs, durations);
+  return {name, target, observed, jobs, durations, unmapped};
+
+  function timestamp(value) {
+    // Date.parse accepts locale-specific inputs and can silently roll February
+    // 30 into March. Check the calendar date separately from the UTC offset.
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value))
+      return NaN;
+    const date = value.slice(0, 10);
+    const day = Date.parse(date);
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date)
+      return NaN;
+    return Date.parse(value);
+  }
+}
+
+
+
+
+const $ = id => document.getElementById(id);
+const clock = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2,'0');
+function add(parent, tag, cls = '', label = '') {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = label;
+  parent.append(el);
+  return el;
+}
+
+const projects = examples.map(x => parseProject(JSON.stringify(x)));
+Object.assign(projects[1], {name:'GNSS Engine · #52159697007', target:60, unmapped:false});
+let project, base, plan, rows, selected;
+const percent = t => (100 * t / base.elapsed) + '%';
+
+function openProject(index) {
+  project = projects[index];
+  $('example').replaceChildren(...projects.map((p,i) => new Option(p.name, i)));
+  $('example').value = index;
+  base = schedule(project.jobs);
+  $('baseline').textContent = clock(base.elapsed);
+  $('observed').textContent = project.observed ? 'Observed job span ' + clock(project.observed) + '.' : '';
+  $('warning').hidden = !project.unmapped;
+  $('warning').textContent = 'Assuming parallel jobs. Use Edit jobs to confirm dependencies before trusting the plan.';
+  $('axis').replaceChildren();
+  const ticks = Math.min(5, base.elapsed);
+  for (let i=0; i<=ticks; i++) {
+    const tick = add($('axis'), 'span', '', clock(Math.round(i * base.elapsed / ticks)));
+    tick.style.left = 100*i/ticks + '%';
+  }
+  $('chart').style.setProperty('--step', 100/ticks + '%');
+  $('tracks').replaceChildren();
+  rows = project.jobs.map(makeRow);
+  setTarget(project.target);
+}
+
+function makeRow(job, i) {
+  const line = add($('tracks'), 'div', 'line track');
+  const label = add(line, 'div', 'name', job.name);
+  label.title = job.name;
+  if (job.needs.length) {
+    add(label, 'small', '', '↳ ' + job.needs.join(', '));
+    label.title += ' after ' + job.needs.join(', ');
+  }
+  const lane = add(line, 'div', 'lane');
+  const ghost = add(lane, 'div', 'original');
+  ghost.style.left = percent(base.starts[i]);
+  ghost.style.width = percent(job.seconds);
+  const bar = add(lane, 'div', 'bar');
+  const slider = add(bar, 'button', 'handle');
+  slider.setAttribute('role','slider');
+  slider.setAttribute('aria-label',job.name);
+  slider.setAttribute('aria-valuemin',1);
+  slider.setAttribute('aria-valuemax',job.seconds);
+  add(lane, 'div', 'deadline');
+  const time = add(line, 'button', 'time');
+  time.onclick = () => {
+    selected = i;
+    $('jobTitle').textContent = job.name;
+    $('seconds').value = project.durations[i];
+    $('seconds').max = job.seconds;
+    $('duration').showModal();
+    $('seconds').select();
+  };
+  function change(value) {
+    project.durations[i] = Math.max(1, Math.min(job.seconds, Math.round(value)));
+    update();
+  }
+  let drag;
+  bar.onpointerdown = event => {
+    if (event.button !== 0 || drag) return;
+    bar.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId, x:event.clientX, seconds:project.durations[i]};
+  };
+  bar.onpointermove = event => {
+    if (drag?.id === event.pointerId)
+      change(drag.seconds + (event.clientX - drag.x) * base.elapsed / lane.clientWidth);
+  };
+  bar.onlostpointercapture = () => { drag = null; };
+  slider.onkeydown = e => {
+    const step = e.shiftKey ? 10 : 1;
+    const value = project.durations[i];
+    const next = {ArrowLeft:value-step, ArrowDown:value-step, ArrowUp:value+step,
+      ArrowRight:value+step, Home:1, End:job.seconds};
+    if (Object.hasOwn(next,e.key)) { e.preventDefault(); change(next[e.key]); }
+  };
+  return {bar, slider, time};
+}
+
+function update() {
+  const {jobs, durations, target} = project;
+  const model = schedule(jobs, durations);
+  $('now').textContent = clock(model.elapsed);
+  $('saved').textContent = clock(base.elapsed - model.elapsed);
+  $('runner').textContent = clock(model.runner);
+  $('runner').title = 'Sum of all simulated job durations. Original ' + clock(base.runner);
+  const diff = model.elapsed - target;
+  $('gap').textContent = diff === 0 ? 'On target' :
+    clock(Math.abs(diff)) + (diff > 0 ? ' over target' : ' under target');
+  $('gap').classList.toggle('good', diff <= 0);
+  rows.forEach(({bar,slider,time}, i) => {
+    bar.style.left = percent(model.starts[i]);
+    bar.style.width = percent(durations[i]);
+    bar.classList.toggle('critical', model.critical[i]);
+    bar.title = clock(model.starts[i]) + ' → ' + clock(model.ends[i]);
+    slider.setAttribute('aria-valuenow', durations[i]);
+    slider.setAttribute('aria-valuetext', durations[i] + ' seconds');
+    time.textContent = clock(durations[i]);
+    time.setAttribute('aria-label', 'Edit ' + jobs[i].name + ' duration, ' + durations[i] + ' seconds');
+  });
+  const applied = durations.every((v,i) => v === plan.durations[i]);
+  $('apply').disabled = applied;
+  $('apply').textContent = applied ? 'Showing plan' : plan.feasible ? 'Apply plan →' : 'Try fastest →';
+}
+
+function setTarget(value) {
+  project.target = value;
+  $('target').value = clock(value);
+  $('scrub').max = Math.max(base.elapsed, value);
+  $('scrub').value = value;
+  $('chart').style.setProperty('--goal', value > base.elapsed ? '-200%' : percent(value));
+  const {jobs} = project;
+  plan = solve(jobs, value);
+  const end = schedule(jobs, plan.durations).elapsed;
+  const points = plan.cost + (plan.cost === 1 ? ' point' : ' points');
+  $('verdict').textContent = plan.feasible
+    ? plan.cost ? 'Best plan · ' + clock(end) + ' for ' + points : 'Baseline meets target'
+    : 'Out of reach · fastest ' + clock(plan.fastest);
+  $('changes').replaceChildren();
+  jobs.forEach((j,i) => {
+    if (j.seconds === plan.durations[i]) return;
+    const chip = add($('changes'), 'span', 'chip', j.name + '  ' + clock(j.seconds) + ' → ' + clock(j.floor));
+    if (plan.required.includes(i)) add(chip,'b','','required');
+  });
+  $('explain').textContent = !plan.feasible
+    ? 'Even with every upgrade, you need another ' + clock(end-value) + '. Adjust the faster times in Edit jobs or relax the target.'
+    : !plan.cost ? 'No upgrades needed. Lower the target to compare options.'
+    : 'Lowest effort from the original times. ' + (plan.required.length ?
+      'Every feasible plan includes the required jobs.' : 'Other combinations can also reach the target.') +
+      ' Edit jobs to set your own estimates.';
+  update();
+}
+
+$('example').onchange = e => openProject(Number(e.target.value));
+$('reset').onclick = () => { project.durations = project.jobs.map(j => j.seconds); update(); };
+$('apply').onclick = () => { project.durations = plan.durations.slice(); update(); };
+$('scrub').oninput = e => setTarget(Number(e.target.value));
+$('target').oninput = e => e.target.setCustomValidity('');
+$('target').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('target').onchange = e => {
+  const input = e.target;
+  const match = /^(\d+):([0-5]\d)$/.exec(input.value.trim());
+  const value = match ? Number(match[1])*60 + Number(match[2]) : Number(input.value);
+  if (Number.isSafeInteger(value) && value > 0) setTarget(value);
+  else {
+    input.value = clock(project.target);
+    input.setCustomValidity('Enter minutes and seconds like 7:00, or total seconds like 420.');
+    input.reportValidity();
+    input.setCustomValidity('');
+  }
+};
+$('durationForm').onsubmit = e => {
+  e.preventDefault();
+  project.durations[selected] = $('seconds').valueAsNumber;
+  $('duration').close();
+  update();
+};
+for (const button of document.querySelectorAll('.cancel'))
+  button.onclick = () => button.closest('dialog').close();
+
+$('edit').onclick = () => {
+  $('fields').replaceChildren();
+  $('editForm').querySelector('[role=alert]').textContent = '';
+  const forms = project.jobs.map((job,i) => {
+    const box = add($('fields'), 'fieldset');
+    add(box, 'legend', '', job.name);
+    const nums = add(box,'div','nums');
+    const values = ['Original (s)','Faster (s)','Effort'].map((name,n) => {
+      const field = add(add(nums,'label','',name),'input');
+      Object.assign(field, {type:'number', min:1, max:n===2 ? 999 : 604800, required:true,
+        value:[job.seconds, job.floor, job.cost][n]});
+      return field;
+    });
+    const checks = add(box,'div','checks');
+    if (project.jobs.length > 1) add(checks,'span','','After');
+    const deps = project.jobs.flatMap((other,k) => {
+      if (i === k) return [];
+      const label = add(checks,'label');
+      const field = add(label,'input');
+      field.type = 'checkbox';
+      field.checked = job.needs.includes(other.name);
+      label.append(other.name);
+      return [{field,name:other.name}];
+    });
+    return () => ({name:job.name, seconds:values[0].valueAsNumber, floor:values[1].valueAsNumber,
+      cost:values[2].valueAsNumber, needs:deps.filter(d=>d.field.checked).map(d=>d.name)});
+  });
+  $('editForm').onsubmit = event => {
+    event.preventDefault();
+    const jobs = forms.map(read => read());
+    try { validate(jobs); }
+    catch (err) { $('editForm').querySelector('[role=alert]').textContent = err.message; return; }
+    jobs.forEach((j,i) => {
+      if (j.seconds !== project.jobs[i].seconds) project.durations[i] = j.seconds;
+    });
+    project.jobs = jobs;
+    project.unmapped = false;
+    $('editor').close();
+    openProject(projects.indexOf(project));
+  };
+  $('editor').showModal();
+};
+
+$('import').onclick = () => {
+  $('importForm').reset();
+  $('importForm').querySelector('[role=alert]').textContent = '';
+  $('loader').showModal();
+};
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('raw').value = '';
+  const error = $('importForm').querySelector('[role=alert]');
+  error.textContent = '';
+  if (file.size > 5000000) { error.textContent = 'Choose a file under 5 MB.'; return; }
+  try { $('raw').value = await file.text(); }
+  catch { error.textContent = 'Could not read this file. Try pasting the JSON.'; }
+};
+$('importForm').onsubmit = e => {
+  e.preventDefault();
+  let data;
+  try { data = parseProject($('raw').value); }
+  catch (err) { $('importForm').querySelector('[role=alert]').textContent = err.message; return; }
+  projects.push(data);
+  openProject(projects.length-1);
+  $('loader').close();
+};
+$('export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'ci-scenario.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+openProject(0);
+</script>
+</body>
+</html>
