@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseProject} from '../src/import.mjs';
+import {parseProject, projectLabels} from '../src/import.mjs';
 
 const parse = data => parseProject(JSON.stringify(data));
 const build = {name:'Build', seconds:15, floor:8, cost:1, needs:[]};
@@ -69,4 +69,18 @@ test('both formats enforce engine bounds and graph invariants', () => {
   assert.throws(() => parse({...project, jobs:[{...build, needs:['Check']}, check]}), /cycle/);
   for (const override of [{seconds:'15'}, {seconds:604801}, {floor:16}, {cost:1000}, {needs:null}])
     assert.throws(() => parse({...project, jobs:[{...build, ...override}]}));
+});
+
+test('repeat gh imports get distinct selector labels and keep their exported names', () => {
+  const runs = [parse({jobs:[gh]}), parse({jobs:[gh]})];
+  assert.deepEqual(projectLabels(runs), ['GitHub Actions run', 'GitHub Actions run (2)']);
+  assert.deepEqual(runs.map(run => run.name), ['GitHub Actions run', 'GitHub Actions run']);
+});
+
+test('selector labels skip existing suffixes and stay stable as projects are added', () => {
+  const projects = ['Release', 'Release (2)', ' Release ', 'Release'].map(name => parse({...project, name}));
+  const labels = ['Release', 'Release (2)', 'Release (3)', 'Release (4)'];
+  assert.deepEqual(projectLabels(projects), labels);
+  projects.push(parse({...project, name:'Release (3)'}));
+  assert.deepEqual(projectLabels(projects), [...labels, 'Release (3) (2)']);
 });

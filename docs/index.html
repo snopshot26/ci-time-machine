@@ -409,6 +409,22 @@ function parseProject(text) {
   }
 }
 
+// Assign labels in import order so appending a project never renames earlier options.
+function projectLabels(projects) {
+  const next = new Map();
+  return projects.map(({name}) => {
+    const base = name.trim().replace(/ +/g, ' ');
+    let label = base;
+    if (next.has(base)) {
+      let n = next.get(base);
+      do { label = base + ' (' + n++ + ')'; } while (next.has(label));
+      next.set(base, n);
+    }
+    next.set(label, 2);
+    return label;
+  });
+}
+
 
 
 
@@ -429,7 +445,7 @@ const percent = t => (100 * t / base.elapsed) + '%';
 
 function openProject(index) {
   project = projects[index];
-  $('example').replaceChildren(...projects.map((p,i) => new Option(p.name, i)));
+  $('example').replaceChildren(...projectLabels(projects).map((label,i) => new Option(label, i)));
   $('example').value = index;
   base = schedule(project.jobs);
   $('baseline').textContent = clock(base.elapsed);

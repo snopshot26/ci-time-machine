@@ -62,3 +62,19 @@ export function parseProject(text) {
     return Date.parse(value);
   }
 }
+
+// Assign labels in import order so appending a project never renames earlier options.
+export function projectLabels(projects) {
+  const next = new Map();
+  return projects.map(({name}) => {
+    const base = name.trim().replace(/ +/g, ' ');
+    let label = base;
+    if (next.has(base)) {
+      let n = next.get(base);
+      do { label = base + ' (' + n++ + ')'; } while (next.has(label));
+      next.set(base, n);
+    }
+    next.set(label, 2);
+    return label;
+  });
+}

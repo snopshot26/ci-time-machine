@@ -1,5 +1,5 @@
 import {solve, schedule, validate} from './engine.mjs';
-import {parseProject} from './import.mjs';
+import {parseProject, projectLabels} from './import.mjs';
 
 const $ = id => document.getElementById(id);
 const clock = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2,'0');
@@ -18,7 +18,7 @@ const percent = t => (100 * t / base.elapsed) + '%';
 
 function openProject(index) {
   project = projects[index];
-  $('example').replaceChildren(...projects.map((p,i) => new Option(p.name, i)));
+  $('example').replaceChildren(...projectLabels(projects).map((label,i) => new Option(label, i)));
   $('example').value = index;
   base = schedule(project.jobs);
   $('baseline').textContent = clock(base.elapsed);
